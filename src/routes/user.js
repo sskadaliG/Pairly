@@ -7,6 +7,8 @@ const { userAuth } = require("../middlewares/auth");
 
 const ConnectionRequest = require("../models/connectionRequest");
 
+const Message = require("../models/message");
+
 const USER_SAFE_DATA = 'firstName lastName photoURL age gender bio';
 
 userRouter.get("/user/requests/received", userAuth, async (req, res) => {
@@ -37,7 +39,23 @@ userRouter.get("/user/connections", userAuth, async (req, res) => {
             )
             .filter(user => user !== null);
 
-        res.status(200).json({ message: "Connections fetched successfully.", data: connections });
+        // Count my unread messages, grouped by who sent them:
+        // [{ _id: <sender id>, count: 2 }, ...]
+        const unreadCounts = await Message.aggregate([
+            { $match: { toUserId: userId, readAt: null } },
+            { $group: { _id: "$fromUserId", count: { $sum: 1 } } },
+        ]);
+        // Turn the list into a Map, so each connection's count is a quick lookup
+        const unreadBySender = new Map(
+            unreadCounts.map(({ _id, count }) => [_id.toString(), count])
+        );
+
+        const connectionsWithUnread = connections.map(user => ({
+            ...user,
+            unreadCount: unreadBySender.get(user._id.toString()) || 0,
+        }));
+
+        res.status(200).json({ message: "Connections fetched successfully.", data: connectionsWithUnread });
     } catch (err) {
         console.error("Error fetching connections:", err);
         res.status(500).send({ message: "Something went wrong. Please try again later." });

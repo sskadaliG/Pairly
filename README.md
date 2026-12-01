@@ -67,7 +67,7 @@ src/
 │   ├── user.js               # Received requests, connections, feed
 │   └── chat.js               # Chat history
 └── utils/
-    ├── socket.js             # Socket.IO: login check, rooms, sendMessage
+    ├── socket.js             # Socket.IO: login check, rooms, sendMessage, markRead
     ├── validateSignUpData.js # Signup checks
     └── isValidToUpdate.js    # Allowed profile edit fields
 ```
@@ -144,12 +144,16 @@ The Socket.IO server shares port 3000 with the API.
 - **Login check:** before accepting a connection, the server reads the `token` cookie and checks it with the same `getUserFromToken` as the API. Without a valid login, the connection is refused with `Please login again`.
 - **Rooms:** each connection joins a room named after its user ID, so a user with several tabs or devices receives every message in all of them.
 
-| Direction        | Event         | Data                 | Description                                                                                              |
-| ---------------- | ------------- | -------------------- | -------------------------------------------------------------------------------------------------------- |
-| Client → server  | `sendMessage` | `{ toUserId, text }` | Send a message. Reply via callback: `{ ok: true }` or `{ ok: false, error }`. Text is 1–1000 characters. |
-| Server → clients | `newMessage`  | The saved message    | Sent to both the sender's and the receiver's rooms                                                       |
+| Direction        | Event          | Data                   | Description                                                                                                         |
+| ---------------- | -------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Client → server  | `sendMessage`  | `{ toUserId, text }`   | Send a message. Reply via callback: `{ ok: true }` or `{ ok: false, error }`. Text is 1–1000 characters.            |
+| Server → clients | `newMessage`   | The saved message      | Sent to both the sender's and the receiver's rooms                                                                  |
+| Client → server  | `markRead`     | `{ fromUserId }`       | Mark the unread messages this user sent you as read (sets `readAt`). Only your own received messages can be marked. |
+| Server → clients | `messagesRead` | `{ readerId, readAt }` | Sent to the original sender's room when messages were actually marked read                                          |
 
 A message is only sent between connections, and it's saved before it's delivered.
+
+Each message has a `readAt` date, `null` until the receiver reads it. `GET /chat/:userId` returns it, so read receipts also show after a refresh.
 
 ## Security
 
