@@ -11,6 +11,8 @@ const messageSchema = new Schema({
 
 // Speeds up loading a conversation: messages between two users, oldest first
 messageSchema.index({ fromUserId: 1, toUserId: 1, createdAt: 1 });
+// Speeds up counting my unread messages (GET /user/connections): messages to me, not read yet
+messageSchema.index({ toUserId: 1, readAt: 1 });
 
 const Message = mongoose.model('Message', messageSchema);
 module.exports = Message;
