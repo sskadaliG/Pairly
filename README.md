@@ -119,11 +119,12 @@ Passwords must be at least 8 characters and include an uppercase letter, a lower
 
 ### User
 
-| Method | Endpoint                  | Auth | Description                                                  |
-| ------ | ------------------------- | ---- | ------------------------------------------------------------ |
-| GET    | `/user/requests/received` | 🔒   | Get pending `interested` requests sent to the logged-in user |
-| GET    | `/user/connections`       | 🔒   | Get the logged-in user's accepted connections                |
-| GET    | `/feed`                   | 🔒   | Get users the logged-in user has not interacted with yet     |
+| Method | Endpoint                  | Auth | Description                                                               |
+| ------ | ------------------------- | ---- | ------------------------------------------------------------------------- |
+| GET    | `/user/requests/received` | 🔒   | Get pending `interested` requests sent to the logged-in user              |
+| GET    | `/user/connections`       | 🔒   | Get the logged-in user's accepted connections, each with an `unreadCount` |
+| GET    | `/user/unread-count`      | 🔒   | Get your total number of unread messages: `{ count }`                     |
+| GET    | `/feed`                   | 🔒   | Get users the logged-in user has not interacted with yet                  |
 
 **Query parameters**
 
@@ -169,7 +170,7 @@ Each message has a `readAt` date, `null` until the receiver reads it. `GET /chat
 
 ## Performance
 
-- **Indexes:** connection requests are indexed by `fromUserId + toUserId` (also unique) and by `toUserId + status`, for the "sent to me" queries. Messages are indexed by sender, receiver and time.
+- **Indexes:** connection requests are indexed by `fromUserId + toUserId` (also unique) and by `toUserId + status`, for the "sent to me" queries. Messages are indexed by sender, receiver and time (loading a chat, marking read) and by `toUserId + readAt` (unread counts).
 - **Lean queries:** read-only routes use `.lean()`, which returns plain objects instead of full Mongoose documents.
 - **Compression:** responses over 1 kB are gzipped.
 - **Chat history** is limited to the latest 100 messages.
@@ -180,3 +181,4 @@ Each message has a `readAt` date, `null` until the receiver reads it. `GET /chat
 - Deployment: environment-based CORS origin and frontend URL, `secure` / `sameSite` cookie settings, and CSRF protection
 - Photo upload
 - Load older chat messages on scroll
+- Push unread count changes over the socket, so the navbar badge updates live
