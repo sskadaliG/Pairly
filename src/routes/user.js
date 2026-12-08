@@ -62,6 +62,18 @@ userRouter.get("/user/connections", userAuth, async (req, res) => {
     }
 });
 
+// Total unread messages across all chats, for the navbar badge
+userRouter.get("/user/unread-count", userAuth, async (req, res) => {
+    try {
+        // countDocuments returns just the number, without loading the messages
+        const count = await Message.countDocuments({ toUserId: req.user._id, readAt: null });
+        res.status(200).json({ message: "Unread count fetched successfully.", data: { count } });
+    } catch (err) {
+        console.error("Error fetching unread count:", err);
+        res.status(500).send({ message: "Something went wrong. Please try again later." });
+    }
+});
+
 userRouter.get("/feed", userAuth, async (req, res) => {
     try {
         const userId = req.user._id;
