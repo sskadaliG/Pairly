@@ -12,7 +12,7 @@ This is the backend: an Express REST API with a Socket.IO server for live chat, 
 - [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken) and [bcrypt](https://github.com/kelektiv/node.bcrypt.js) for login and password hashing
 - [validator](https://github.com/validatorjs/validator.js) for input checks
 - [helmet](https://helmetjs.github.io), [express-rate-limit](https://express-rate-limit.mintlify.app) and [compression](https://github.com/expressjs/compression)
-- [nodemon](https://nodemon.io) for development (installed globally: `npm install -g nodemon`)
+- [nodemon](https://nodemon.io) for development (a dev dependency, installed by `npm install`)
 
 ## Getting started
 
