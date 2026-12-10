@@ -9,6 +9,15 @@ const connectDB = require("./config/database");
 
 const app = express();
 
+// On Render, every request reaches us through Render's proxy, so the connection
+// comes from the proxy's address. The proxy adds the visitor's real address in the
+// X-Forwarded-For header; this tells Express to trust one proxy and use that address
+// for req.ip, which the rate limiter counts by. Only in production: on your computer
+// there's no proxy, and anyone could fake that header.
+if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+}
+
 const cookieParser = require('cookie-parser');
 
 const authRouter = require("./routes/authRouter");
