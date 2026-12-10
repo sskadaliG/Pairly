@@ -12,6 +12,8 @@ const { validateSignUpData } = require("../utils/validateSignUpData");
 
 const crypto = require('crypto');
 
+const FRONTEND_URL = require("../config/frontendUrl");
+
 const { loginLimiter, forgotPasswordLimiter, signupLimiter } = require("../middlewares/rateLimiter");
 
 authRouter.post("/signup", signupLimiter, async (req, res) => {
@@ -109,7 +111,7 @@ authRouter.post("/forgot-password", forgotPasswordLimiter, async (req, res) => {
         if (user) {
             const resetToken = await user.generatePasswordResetToken();
             // The link opens the frontend's reset password page, which sends the token to POST /reset-password
-            console.log("Reset link:", `http://localhost:5173/reset-password?token=${resetToken}`);
+            console.log("Reset link:", `${FRONTEND_URL}/reset-password?token=${resetToken}`);
         }
         res.send("If that email is registered, a reset link has been sent.");
 

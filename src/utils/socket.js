@@ -4,12 +4,13 @@ const mongoose = require("mongoose");
 const { getUserFromToken } = require("../middlewares/auth");
 const ConnectionRequest = require("../models/connectionRequest");
 const Message = require("../models/message");
+const FRONTEND_URL = require("../config/frontendUrl");
 
 const initializeSocket = (server) => {
     const io = new Server(server, {
         // Same rules as the Express CORS setup, so the frontend can connect with its cookie
         cors: {
-            origin: "http://localhost:5173",
+            origin: FRONTEND_URL,
             credentials: true,
         },
     });

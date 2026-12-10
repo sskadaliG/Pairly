@@ -1,3 +1,6 @@
+// Load .env first, before any other file reads process.env
+require('dotenv').config();
+
 const express = require('express');
 
 const http = require('http');
@@ -26,7 +29,7 @@ const helmet = require("helmet");
 
 const compression = require("compression");
 
-require('dotenv').config();
+const FRONTEND_URL = require("./config/frontendUrl");
 
 // Adds standard security headers to every response
 app.use(helmet());
@@ -35,7 +38,7 @@ app.use(helmet());
 app.use(compression());
 
 app.use(cors({
-    origin: "http://localhost:5173",
+    origin: FRONTEND_URL,
     credentials: true,
 }));
 
