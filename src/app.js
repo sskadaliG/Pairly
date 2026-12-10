@@ -66,9 +66,13 @@ initializeSocket(server);
 connectDB().then(() => {
     console.log("Database connected successfully!");
 
-    // server.listen (not app.listen), so Express and Socket.IO can share port 3000
-    server.listen(3000, () => {
-        console.log("server is up and running!")
+    // Hosts like Render choose the port and pass it in the PORT environment variable.
+    // On your computer PORT isn't set, so it falls back to 3000.
+    const PORT = process.env.PORT || 3000;
+
+    // server.listen (not app.listen), so Express and Socket.IO share the same port
+    server.listen(PORT, () => {
+        console.log("server is up and running on port " + PORT)
     })
 
 }).catch((err) => {
