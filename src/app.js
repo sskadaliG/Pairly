@@ -56,15 +56,16 @@ app.use(cookieParser());
 app.use(express.json());
 
 
-app.use("/", userRouter);
+// Every API route starts with /api, so it can't clash with the React app's page addresses
+app.use("/api", userRouter);
 
-app.use("/", authRouter);
+app.use("/api", authRouter);
 
-app.use("/", requestRouter);
+app.use("/api", requestRouter);
 
-app.use("/", profileRouter);
+app.use("/api", profileRouter);
 
-app.use("/", chatRouter);
+app.use("/api", chatRouter);
 
 
 
