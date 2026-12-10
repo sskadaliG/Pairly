@@ -14,6 +14,8 @@ const crypto = require('crypto');
 
 const FRONTEND_URL = require("../config/frontendUrl");
 
+const cookieOptions = require("../config/cookieOptions");
+
 const { loginLimiter, forgotPasswordLimiter, signupLimiter } = require("../middlewares/rateLimiter");
 
 authRouter.post("/signup", signupLimiter, async (req, res) => {
@@ -80,7 +82,7 @@ authRouter.post("/login", loginLimiter, async (req, res) => {
             return res.status(401).send("Invalid credentials");
         }
         const token = await user.toJWT();
-        res.cookie("token", token, { httpOnly: true });
+        res.cookie("token", token, cookieOptions);
         const userData = user.toObject();
         delete userData.password;
         res.send({ message: "Login successful!", body: userData });
@@ -160,7 +162,7 @@ authRouter.post("/reset-password", async (req, res) => {
 });
 
 authRouter.post("/logout", (req, res) => {
-    res.cookie("token", "", { httpOnly: true, expires: new Date(0) });
+    res.cookie("token", "", { ...cookieOptions, expires: new Date(0) });
     res.send("Logout successful!");
 });
 

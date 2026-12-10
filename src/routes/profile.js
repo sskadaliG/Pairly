@@ -8,6 +8,7 @@ const { userAuth } = require("../middlewares/auth");
 const bcrypt = require('bcrypt');
 const validator = require('validator');
 const isValidToUpdate = require("../utils/isValidToUpdate");
+const cookieOptions = require("../config/cookieOptions");
 
 profileRouter.get("/profile/view", userAuth, async (req, res) => {
 
@@ -75,7 +76,7 @@ profileRouter.patch("/profile/password", userAuth, async (req, res) => {
 
         // This session's token is now too old as well, so give it a new one to stay logged in
         const token = await user.toJWT();
-        res.cookie("token", token, { httpOnly: true });
+        res.cookie("token", token, cookieOptions);
 
         res.status(200).json({ message: "Password updated successfully." });
     } catch (err) {
