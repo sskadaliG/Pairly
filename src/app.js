@@ -5,6 +5,10 @@ const express = require('express');
 
 const http = require('http');
 
+const path = require('path');
+
+const fs = require('fs');
+
 const connectDB = require("./config/database");
 
 const app = express();
@@ -66,6 +70,23 @@ app.use("/api", requestRouter);
 app.use("/api", profileRouter);
 
 app.use("/api", chatRouter);
+
+// The built React app (from Pairly Web's `npm run build`) goes in the public folder.
+// Only on the deployed server: on your computer the frontend runs on Vite instead.
+const publicDir = path.join(__dirname, "..", "public");
+if (fs.existsSync(publicDir)) {
+    // Files that exist, like /assets/index-abc123.js or /favicon.svg, are sent as they are
+    app.use(express.static(publicDir));
+
+    // Any other GET is a page address like /chat/123 or /profile. React Router shows the
+    // right page, so send index.html for all of them. Unknown /api addresses still get a 404.
+    app.get("/{*splat}", (req, res, next) => {
+        if (req.path.startsWith("/api")) {
+            return next();
+        }
+        res.sendFile(path.join(publicDir, "index.html"));
+    });
+}
 
 
 

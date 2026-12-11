@@ -1,2 +1,4 @@
 node_modules
 .env
+# The built frontend, created at deploy time
+public
