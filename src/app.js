@@ -44,8 +44,20 @@ const compression = require("compression");
 
 const FRONTEND_URL = require("./config/frontendUrl");
 
-// Adds standard security headers to every response
-app.use(helmet());
+// Adds standard security headers to every response.
+// contentSecurityPolicy lists what our pages may load. We keep helmet's safe defaults
+// (scripts only from our own server) and change two rules:
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            // Profile photos are links to other websites, so allow any https image
+            "img-src": ["'self'", "data:", "https:"],
+            // Turns http:// requests into https://. Render has https, but your
+            // computer doesn't, so only in production (null removes the rule).
+            "upgrade-insecure-requests": process.env.NODE_ENV === "production" ? [] : null,
+        },
+    },
+}));
 
 // Gzips responses, so JSON lists like the feed and chat history download faster
 app.use(compression());
