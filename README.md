@@ -24,12 +24,19 @@ Requires [Node.js](https://nodejs.org) (current LTS) and a MongoDB database.
    npm install
    ```
 
-2. Create a `.env` file in the project root (it's git-ignored, never commit it):
+2. Copy `.env.example` to `.env` and fill in your values (`.env` is git-ignored, never commit it):
 
+   ```bash
+   cp .env.example .env
    ```
-   DB_CONNECTION_STRING=<your MongoDB connection string>
-   JWT_SECRET=<a long random string>
-   ```
+
+   | Variable               | Required | Description                                                                         |
+   | ---------------------- | -------- | ----------------------------------------------------------------------------------- |
+   | `DB_CONNECTION_STRING` | Yes      | MongoDB connection string                                                           |
+   | `JWT_SECRET`           | Yes      | A long random string that signs the login tokens                                    |
+   | `FRONTEND_URL`         | No       | The frontend's address, for CORS and reset links. Default `http://localhost:5173`   |
+   | `NODE_ENV`             | No       | `production` on the live server: secure cookies, trust proxy, https upgrade         |
+   | `PORT`                 | No       | Default `3000`; hosting services like Render set it themselves                      |
 
 3. Start the server:
 
@@ -37,7 +44,7 @@ Requires [Node.js](https://nodejs.org) (current LTS) and a MongoDB database.
    npm run dev
    ```
 
-The API and the Socket.IO server both run on http://localhost:3000. CORS allows the frontend at `http://localhost:5173`, with credentials, so the login cookie is sent.
+The API and the Socket.IO server both run on http://localhost:3000. CORS allows the frontend at `FRONTEND_URL` (`http://localhost:5173` by default), with credentials, so the login cookie is sent.
 
 ## Scripts
 
@@ -45,6 +52,7 @@ The API and the Socket.IO server both run on http://localhost:3000. CORS allows 
 | ------------- | ------------------------------------- |
 | `npm run dev` | Start with nodemon (restarts on save) |
 | `npm start`   | Start with node                       |
+| `npm run build` | Download the frontend from GitHub and build it into `public/` (see [Deployment](#deployment)) |
 
 ## Project structure
 
@@ -52,7 +60,9 @@ The API and the Socket.IO server both run on http://localhost:3000. CORS allows 
 src/
 ├── app.js                    # Express app, middleware, routes; starts the HTTP + Socket.IO server
 ├── config/
-│   └── database.js           # MongoDB connection
+│   ├── database.js           # MongoDB connection
+│   ├── frontendUrl.js        # FRONTEND_URL, with the local default
+│   └── cookieOptions.js      # Login cookie settings (httpOnly, secure, sameSite)
 ├── middlewares/
 │   ├── auth.js               # userAuth for routes, getUserFromToken shared with the socket
 │   └── rateLimiter.js        # Login, signup and forgot password limits
@@ -70,30 +80,33 @@ src/
     ├── socket.js             # Socket.IO: login check, rooms, sendMessage, markRead
     ├── validateSignUpData.js # Signup checks
     └── isValidToUpdate.js    # Allowed profile edit fields
+scripts/
+└── build-frontend.sh         # npm run build: downloads and builds the frontend
+public/                       # The built frontend (git-ignored, created by npm run build)
 ```
 
 ## API Endpoints
 
-Base URL: `http://localhost:3000`
+Base URL: `http://localhost:3000/api`. Every endpoint is under `/api`, so API addresses never clash with the React app's page addresses (like `/chat/:userId`) when Express serves both.
 
-Routes marked 🔒 require login. After `POST /login`, the server sets a `token` cookie (JWT, valid for 1 hour) that is sent automatically with later requests.
+Routes marked 🔒 require login. After `POST /api/login`, the server sets a `token` cookie (JWT, valid for 1 hour) that is sent automatically with later requests.
 
 ### Auth
 
 | Method | Endpoint           | Auth | Description                                          |
 | ------ | ------------------ | ---- | ---------------------------------------------------- |
-| POST   | `/signup`          |      | Create a new account                                 |
-| POST   | `/login`           |      | Log in and receive the `token` cookie                |
-| POST   | `/logout`          |      | Log out by clearing the `token` cookie               |
-| POST   | `/forgot-password` |      | Request a password reset link (valid for 15 minutes) |
-| POST   | `/reset-password`  |      | Set a new password using the reset token             |
+| POST   | `/api/signup`          |      | Create a new account                                 |
+| POST   | `/api/login`           |      | Log in and receive the `token` cookie                |
+| POST   | `/api/logout`          |      | Log out by clearing the `token` cookie               |
+| POST   | `/api/forgot-password` |      | Request a password reset link (valid for 15 minutes) |
+| POST   | `/api/reset-password`  |      | Set a new password using the reset token             |
 
 **Request bodies**
 
-- `POST /signup`: `firstName`, `lastName`, `email`, `password`, `gender` (`Male`, `Female` or `Other`) are required. Optional: `age`, `phoneNumber`, `address`, `city`, `state`, `zipCode`, `country`, `photoURL`, `bio`, `interests`.
-- `POST /login`: `{ "email": "...", "password": "..." }`
-- `POST /forgot-password`: `{ "email": "..." }`. The response is the same whether or not the email is registered.
-- `POST /reset-password`: `{ "resetToken": "...", "newPassword": "..." }`
+- `POST /api/signup`: `firstName`, `lastName`, `email`, `password`, `gender` (`Male`, `Female` or `Other`) are required. Optional: `age`, `phoneNumber`, `address`, `city`, `state`, `zipCode`, `country`, `photoURL`, `bio`, `interests`.
+- `POST /api/login`: `{ "email": "...", "password": "..." }`
+- `POST /api/forgot-password`: `{ "email": "..." }`. The response is the same whether or not the email is registered.
+- `POST /api/reset-password`: `{ "resetToken": "...", "newPassword": "..." }`
 
 Passwords must be at least 8 characters and include an uppercase letter, a lowercase letter, a number and a symbol.
 
@@ -101,46 +114,46 @@ Passwords must be at least 8 characters and include an uppercase letter, a lower
 
 | Method | Endpoint            | Auth | Description                          |
 | ------ | ------------------- | ---- | ------------------------------------ |
-| GET    | `/profile/view`     | 🔒   | Get the logged-in user's profile     |
-| PATCH  | `/profile/edit`     | 🔒   | Update the logged-in user's profile  |
-| PATCH  | `/profile/password` | 🔒   | Change the logged-in user's password |
+| GET    | `/api/profile/view`     | 🔒   | Get the logged-in user's profile     |
+| PATCH  | `/api/profile/edit`     | 🔒   | Update the logged-in user's profile  |
+| PATCH  | `/api/profile/password` | 🔒   | Change the logged-in user's password |
 
 **Request body**
 
-- `PATCH /profile/edit`: any of `firstName`, `lastName`, `age`, `gender`, `phoneNumber`, `address`, `city`, `state`, `zipCode`, `country`, `photoURL`, `bio`, `interests`. Any other field is rejected with `400`. Use `/profile/password` to change the password.
-- `PATCH /profile/password`: `{ "currentPassword": "...", "newPassword": "..." }`
+- `PATCH /api/profile/edit`: any of `firstName`, `lastName`, `age`, `gender`, `phoneNumber`, `address`, `city`, `state`, `zipCode`, `country`, `photoURL`, `bio`, `interests`. Any other field is rejected with `400`. Use `/api/profile/password` to change the password.
+- `PATCH /api/profile/password`: `{ "currentPassword": "...", "newPassword": "..." }`
 
 ### Connection Requests
 
 | Method | Endpoint                             | Auth | Description                                                                   |
 | ------ | ------------------------------------ | ---- | ----------------------------------------------------------------------------- |
-| POST   | `/request/send/:status/:userId`      | 🔒   | Send a request to another user. `status` is `interested` or `not_interested`  |
-| POST   | `/request/review/:status/:requestId` | 🔒   | Accept or reject a request you received. `status` is `accepted` or `rejected` |
+| POST   | `/api/request/send/:status/:userId`      | 🔒   | Send a request to another user. `status` is `interested` or `not_interested`  |
+| POST   | `/api/request/review/:status/:requestId` | 🔒   | Accept or reject a request you received. `status` is `accepted` or `rejected` |
 
 ### User
 
 | Method | Endpoint                  | Auth | Description                                                               |
 | ------ | ------------------------- | ---- | ------------------------------------------------------------------------- |
-| GET    | `/user/requests/received` | 🔒   | Get pending `interested` requests sent to the logged-in user              |
-| GET    | `/user/connections`       | 🔒   | Get the logged-in user's accepted connections, each with an `unreadCount` |
-| GET    | `/user/unread-count`      | 🔒   | Get your total number of unread messages: `{ count }`                     |
-| GET    | `/feed`                   | 🔒   | Get users the logged-in user has not interacted with yet                  |
+| GET    | `/api/user/requests/received` | 🔒   | Get pending `interested` requests sent to the logged-in user              |
+| GET    | `/api/user/connections`       | 🔒   | Get the logged-in user's accepted connections, each with an `unreadCount` |
+| GET    | `/api/user/unread-count`      | 🔒   | Get your total number of unread messages: `{ count }`                     |
+| GET    | `/api/feed`                   | 🔒   | Get users the logged-in user has not interacted with yet                  |
 
 **Query parameters**
 
-- `GET /feed`: `page` (default `1`) and `limit` (default `10`, max `50`). Example: `/feed?page=2&limit=10`. Excludes the logged-in user and anyone they have already sent a request to or received a request from.
+- `GET /api/feed`: `page` (default `1`) and `limit` (default `10`, max `50`). Example: `/api/feed?page=2&limit=10`. Excludes the logged-in user and anyone they have already sent a request to or received a request from.
 
 ### Chat
 
 | Method | Endpoint        | Auth | Description                                                             |
 | ------ | --------------- | ---- | ----------------------------------------------------------------------- |
-| GET    | `/chat/:userId` | 🔒   | Get the other user and your latest 100 messages with them, oldest first |
+| GET    | `/api/chat/:userId` | 🔒   | Get the other user and your latest 100 messages with them, oldest first |
 
 Only connections can chat. Returns `400` for an invalid ID, `404` if the user doesn't exist, and `403` if you aren't connected.
 
 ## Live chat (Socket.IO)
 
-The Socket.IO server shares port 3000 with the API.
+The Socket.IO server shares port 3000 with the API. It lives at the server root (`/socket.io`), not under `/api`: in Socket.IO, a path in the connection address means a *namespace*, so clients connect to `http://localhost:3000`.
 
 - **Login check:** before accepting a connection, the server reads the `token` cookie and checks it with the same `getUserFromToken` as the API. Without a valid login, the connection is refused with `Please login again`.
 - **Rooms:** each connection joins a room named after its user ID, so a user with several tabs or devices receives every message in all of them.
@@ -154,19 +167,20 @@ The Socket.IO server shares port 3000 with the API.
 
 A message is only sent between connections, and it's saved before it's delivered.
 
-Each message has a `readAt` date, `null` until the receiver reads it. `GET /chat/:userId` returns it, so read receipts also show after a refresh.
+Each message has a `readAt` date, `null` until the receiver reads it. `GET /api/chat/:userId` returns it, so read receipts also show after a refresh.
 
 ## Security
 
 - **Passwords** are hashed with bcrypt and never returned by the API.
-- **Login cookie:** the JWT is stored in an `httpOnly` cookie, so page scripts can't read it.
+- **Login cookie:** the JWT is stored in an `httpOnly` cookie, so page scripts can't read it. It's `sameSite: "lax"`, so other websites can't send requests with it (CSRF protection), and `secure` (https only) in production.
 - **Sessions end on a password change:** changing or resetting a password sets `passwordChangedAt`, and tokens issued before it are rejected, on both the API and the socket. Changing your password keeps your current session logged in with a new cookie.
 - **Rate limits:** login allows 5 attempts per 15 minutes, signup 5 per hour, and forgot password 3 per hour, per IP address.
 - **Input checks:** emails are trimmed and lowercased, and values are type-checked before they reach the database, bcrypt or crypto, which also blocks NoSQL injection like `{ "$ne": null }`.
 - **Login and forgot password don't reveal accounts:** login says "Invalid credentials" whether the email or the password is wrong, and forgot password gives the same reply for unknown emails. (Signup does say "Email already registered", which most apps accept; the signup rate limit slows down anyone checking many emails.)
 - **Reset tokens** are random, stored only as a SHA-256 hash, valid for 15 minutes, and single-use.
 - **Safe errors:** unexpected errors return a generic `500` message; details are only logged on the server.
-- **helmet** adds standard security headers.
+- **helmet** adds standard security headers, including a Content Security Policy: scripts only from this server (no inline scripts), and images from this server or any `https://` address, for profile photos.
+- **Behind a proxy:** in production, `trust proxy` is set, so the rate limits count each visitor's real IP address instead of the hosting proxy's.
 
 ## Performance
 
@@ -175,10 +189,22 @@ Each message has a `readAt` date, `null` until the receiver reads it. `GET /chat
 - **Compression:** responses over 1 kB are gzipped.
 - **Chat history** is limited to the latest 100 messages.
 
+## Deployment
+
+The plan is one address for everything: Express serves the API (`/api`), the chat socket (`/socket.io`) and the built React app. The cookie then belongs to the same site as the page, so browsers that block third-party cookies still send it.
+
+- **Serving the app:** if `public/` exists, Express sends its files, and any other non-`/api` address gets `index.html`, so React Router can show the right page on a refresh.
+- **Building it:** the frontend is a separate repo, so `npm run build` clones it from GitHub (`--depth 1`), installs with `npm ci --include=dev` (Vite is a dev dependency, which `NODE_ENV=production` would skip), and builds into `public/`.
+- **Hosting:** [Render](https://render.com) for the server and [MongoDB Atlas](https://www.mongodb.com/atlas) for the database (not live yet):
+  - Build command: `npm install && npm run build`
+  - Start command: `npm start`
+  - Environment variables: `NODE_ENV=production`, `FRONTEND_URL` (the Render address), `DB_CONNECTION_STRING`, and a new `JWT_SECRET` (not the local one)
+  - Atlas Network Access must allow Render to connect
+
 ## Next steps
 
 - Send password reset links by email (they're only logged to the terminal for now)
-- Deployment: environment-based CORS origin and frontend URL, `secure` / `sameSite` cookie settings, and CSRF protection
+- Deploy to Render with MongoDB Atlas
 - Photo upload
 - Load older chat messages on scroll
 - Push unread count changes over the socket, so the navbar badge updates live
