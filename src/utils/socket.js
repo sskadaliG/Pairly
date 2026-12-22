@@ -6,6 +6,10 @@ const ConnectionRequest = require("../models/connectionRequest");
 const Message = require("../models/message");
 const FRONTEND_URL = require("../config/frontendUrl");
 
+// Counts the messages sent to this user that they haven't read yet.
+// Uses the { toUserId, readAt } index, same as GET /user/unread-count.
+const countUnread = (userId) => Message.countDocuments({ toUserId: userId, readAt: null });
+
 const initializeSocket = (server) => {
     const io = new Server(server, {
         // Same rules as the Express CORS setup, so the frontend can connect with its cookie
@@ -18,6 +22,17 @@ const initializeSocket = (server) => {
     // Run cookie-parser on the connection request, so socket.request.cookies has the cookies,
     // just like req.cookies in Express
     io.engine.use(cookieParser());
+
+    // Sends a user their latest unread total, in every tab and device (their room).
+    // The server counts, so all tabs always show the same, correct number.
+    const sendUnreadCount = async (userId) => {
+        try {
+            const count = await countUnread(userId);
+            io.to(userId).emit("unreadCount", { count });
+        } catch (err) {
+            console.error("Error sending unread count:", err);
+        }
+    };
 
     // Runs before every connection, like userAuth runs before an API route.
     // next() lets the connection in; next(new Error(...)) refuses it.
@@ -51,6 +66,12 @@ const initializeSocket = (server) => {
         // so sending to this room reaches every one of them.
         const myId = socket.user._id.toString();
         socket.join(myId);
+
+        // Give this new connection the current total straight away, so the
+        // navbar badge is right from the start (only this socket, not the room)
+        countUnread(myId)
+            .then((count) => socket.emit("unreadCount", { count }))
+            .catch((err) => console.error("Error sending unread count:", err));
 
         // The browser sends: socket.emit("sendMessage", { toUserId, text }, (reply) => { ... })
         // reply is the callback: calling it sends an answer back to that one browser.
@@ -96,6 +117,9 @@ const initializeSocket = (server) => {
                 io.to(toUserId).to(myId).emit("newMessage", message);
 
                 reply({ ok: true });
+
+                // The receiver has one more unread message
+                sendUnreadCount(toUserId);
             } catch (err) {
                 console.error("Error sending message:", err);
                 reply({ ok: false, error: "Something went wrong. Please try again later." });
@@ -122,6 +146,8 @@ const initializeSocket = (server) => {
                 // Only tell the sender if something actually changed
                 if (result.modifiedCount > 0) {
                     io.to(fromUserId).emit("messagesRead", { readerId: myId, readAt });
+                    // My unread total went down: update all my tabs
+                    sendUnreadCount(myId);
                 }
             } catch (err) {
                 console.error("Error marking messages as read:", err);
