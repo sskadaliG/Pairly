@@ -164,8 +164,11 @@ The Socket.IO server shares port 3000 with the API. It lives at the server root 
 | Server → clients | `newMessage`   | The saved message      | Sent to both the sender's and the receiver's rooms                                                                  |
 | Client → server  | `markRead`     | `{ fromUserId }`       | Mark the unread messages this user sent you as read (sets `readAt`). Only your own received messages can be marked. |
 | Server → clients | `messagesRead` | `{ readerId, readAt }` | Sent to the original sender's room when messages were actually marked read                                          |
+| Server → clients | `unreadCount`  | `{ count }`            | The user's total unread messages: sent to a new connection, to the receiver after a message, and to the reader's room after `markRead` changes something |
 
 A message is only sent between connections, and it's saved before it's delivered.
+
+The server always sends the **real total** from the database (`countUnread`, the same query as `GET /api/user/unread-count`), not "+1" or "-1", so every tab and device shows the same correct number even if one missed an event.
 
 Each message has a `readAt` date, `null` until the receiver reads it. `GET /api/chat/:userId` returns it, so read receipts also show after a refresh.
 
@@ -207,4 +210,3 @@ The plan is one address for everything: Express serves the API (`/api`), the cha
 - Deploy to Render with MongoDB Atlas
 - Photo upload
 - Load older chat messages on scroll
-- Push unread count changes over the socket, so the navbar badge updates live
