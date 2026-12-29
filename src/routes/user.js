@@ -50,12 +50,34 @@ userRouter.get("/user/connections", userAuth, async (req, res) => {
             unreadCounts.map(({ _id, count }) => [_id.toString(), count])
         );
 
-        const connectionsWithUnread = connections.map(user => ({
+        // The newest message with each person, in either direction, in one query:
+        // [{ _id: <other user's id>, lastMessage: { text, fromUserId, createdAt } }, ...]
+        const lastMessages = await Message.aggregate([
+            // Every message I sent or received
+            { $match: { $or: [{ fromUserId: userId }, { toUserId: userId }] } },
+            // Newest first, so $first below picks the newest one in each group
+            { $sort: { createdAt: -1 } },
+            {
+                $group: {
+                    // Group by the other person: the receiver if I sent it, else the sender
+                    _id: { $cond: [{ $eq: ["$fromUserId", userId] }, "$toUserId", "$fromUserId"] },
+                    // Only the fields the card needs, not the whole message
+                    lastMessage: { $first: { text: "$text", fromUserId: "$fromUserId", createdAt: "$createdAt" } },
+                },
+            },
+        ]);
+        const lastMessageByUser = new Map(
+            lastMessages.map(({ _id, lastMessage }) => [_id.toString(), lastMessage])
+        );
+
+        const connectionsWithChatInfo = connections.map(user => ({
             ...user,
             unreadCount: unreadBySender.get(user._id.toString()) || 0,
+            // null when you haven't messaged each other yet
+            lastMessage: lastMessageByUser.get(user._id.toString()) || null,
         }));
 
-        res.status(200).json({ message: "Connections fetched successfully.", data: connectionsWithUnread });
+        res.status(200).json({ message: "Connections fetched successfully.", data: connectionsWithChatInfo });
     } catch (err) {
         console.error("Error fetching connections:", err);
         res.status(500).send({ message: "Something went wrong. Please try again later." });
