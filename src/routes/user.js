@@ -77,6 +77,13 @@ userRouter.get("/user/connections", userAuth, async (req, res) => {
             lastMessage: lastMessageByUser.get(user._id.toString()) || null,
         }));
 
+        // Most recent chat first, like chat apps. People with no messages go last.
+        // sort() calls this with two connections: a negative result puts a first,
+        // positive puts b first. b - a (newer minus older) means newest first.
+        const timeOf = (connection) =>
+            connection.lastMessage ? new Date(connection.lastMessage.createdAt).getTime() : 0;
+        connectionsWithChatInfo.sort((a, b) => timeOf(b) - timeOf(a));
+
         res.status(200).json({ message: "Connections fetched successfully.", data: connectionsWithChatInfo });
     } catch (err) {
         console.error("Error fetching connections:", err);
