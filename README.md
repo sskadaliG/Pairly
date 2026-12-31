@@ -135,9 +135,14 @@ Passwords must be at least 8 characters and include an uppercase letter, a lower
 | Method | Endpoint                  | Auth | Description                                                               |
 | ------ | ------------------------- | ---- | ------------------------------------------------------------------------- |
 | GET    | `/api/user/requests/received` | 🔒   | Get pending `interested` requests sent to the logged-in user              |
-| GET    | `/api/user/connections`       | 🔒   | Get the logged-in user's accepted connections, each with an `unreadCount` |
+| GET    | `/api/user/connections`       | 🔒   | Get the logged-in user's accepted connections, each with an `unreadCount` and a `lastMessage`, most recent chat first |
 | GET    | `/api/user/unread-count`      | 🔒   | Get your total number of unread messages: `{ count }`                     |
 | GET    | `/api/feed`                   | 🔒   | Get users the logged-in user has not interacted with yet                  |
+
+**Connections response**
+
+- `lastMessage` is the newest message between you, in either direction: `{ text, fromUserId, createdAt }`, or `null` if you haven't messaged each other.
+- Connections are sorted by `lastMessage.createdAt`, newest first. People with no messages come last.
 
 **Query parameters**
 
@@ -191,6 +196,7 @@ Each message has a `readAt` date, `null` until the receiver reads it. `GET /api/
 - **Lean queries:** read-only routes use `.lean()`, which returns plain objects instead of full Mongoose documents.
 - **Compression:** responses over 1 kB are gzipped.
 - **Chat history** is limited to the latest 100 messages.
+- **One query for all latest messages:** `GET /api/user/connections` finds every connection's newest message with a single aggregation (`$match` → `$sort` → `$group` with `$first`), instead of one query per connection.
 
 ## Deployment
 
